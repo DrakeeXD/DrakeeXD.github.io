@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MC Maze → WorldEdit</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0d0d0d;
+    color: #e8d5a3;
+    font-family: 'Press Start 2P', monospace;
+    min-height: 100vh;
+    padding: 20px;
+    background-image:
+      repeating-linear-gradient(0deg, transparent, transparent 31px, #111 31px, #111 32px),
+      repeating-linear-gradient(90deg, transparent, transparent 31px, #111 31px, #111 32px);
+  }
+  h1 { font-size: 12px; color: #5D9E3B; text-shadow: 2px 2px #2a5a1a; margin-bottom: 4px; }
+  .subtitle { font-size: 6px; color: #666; margin-bottom: 20px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; align-items: flex-end; }
+  .cg { display: flex; flex-direction: column; gap: 5px; }
+  label { font-size: 6px; color: #888; }
+  input[type=number], select {
+    background: #1a1a1a; border: 2px solid #3a3a3a; color: #e8d5a3;
+    font-family: 'Press Start 2P', monospace; font-size: 7px; padding: 6px 8px; outline: none;
+  }
+  input[type=number] { width: 70px; }
+  select { width: 150px; cursor: pointer; }
+  input:focus, select:focus { border-color: #5D9E3B; }
+  button {
+    background: #5D9E3B; border: none; color: #fff;
+    font-family: 'Press Start 2P', monospace; font-size: 7px;
+    padding: 10px 14px; cursor: pointer;
+    text-shadow: 1px 1px #2a5a1a;
+    box-shadow: 0 4px #2a5a1a, 0 5px #000;
+    transition: transform 0.08s, box-shadow 0.08s;
+  }
+  button:active { transform: translateY(3px); box-shadow: 0 1px #2a5a1a; }
+  button:hover { background: #6dbf47; }
+  .btn-copy {
+    background: #c8860a; box-shadow: 0 4px #7a5000, 0 5px #000;
+    text-shadow: 1px 1px #7a5000; font-size: 6px; padding: 8px 12px;
+  }
+  .btn-copy:hover { background: #e09a1a; }
+  .btn-copy:active { box-shadow: 0 1px #7a5000; }
+  .main { display: flex; gap: 18px; flex-wrap: wrap; }
+  canvas { border: 3px solid #333; image-rendering: pixelated; flex-shrink: 0; max-width: 100%; }
+  .output-panel { flex: 1; min-width: 260px; display: flex; flex-direction: column; gap: 8px; }
+  .cmd-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .cmd-label { font-size: 6px; color: #5D9E3B; }
+  .cmd-count { font-size: 6px; color: #555; }
+  textarea {
+    background: #060606; border: 2px solid #2a2a2a; color: #7ec850;
+    font-family: 'Courier New', monospace; font-size: 12px;
+    padding: 10px; resize: vertical; outline: none; line-height: 1.6;
+    min-height: 320px;
+  }
+  textarea:focus { border-color: #5D9E3B; }
+  .instructions {
+    background: #0f0f0f; border: 2px solid #2a2a2a; border-left: 4px solid #5D9E3B;
+    padding: 10px; font-size: 6px; line-height: 2.4; color: #777;
+  }
+  .instructions span { color: #e8d5a3; }
+  .toast {
+    position: fixed; bottom: 28px; left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: #5D9E3B; color: #fff;
+    font-family: 'Press Start 2P', monospace; font-size: 7px;
+    padding: 10px 18px; box-shadow: 0 4px #2a5a1a;
+    transition: transform 0.3s; pointer-events: none; z-index: 999;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<h1>⛏ MAZE → WORLDEDIT</h1>
+<p class="subtitle">generates //fill commands — paste straight into minecraft chat</p>
+
+<div class="controls">
+  <div class="cg">
+    <label>MAZE SIZE</label>
+    <select id="mazeSize">
+      <option value="11">Tiny (11×11)</option>
+      <option value="21">Small (21×21)</option>
+      <option value="31" selected>Medium (31×31)</option>
+      <option value="51">Large (51×51)</option>
+      <option value="75">Bigger (75×75)</option>
+      <option value="101">Huge (101×101)</option>
+      <option value="151">Massive (151×151)</option>
+      <option value="201">Very Large (201×201)</option>
+    </select>
+  </div>
+  <div class="cg">
+    <label>WALL BLOCK</label>
+    <select id="wallBlock">
+      <option value="stone_bricks">Stone Bricks</option>
+      <option value="cobblestone">Cobblestone</option>
+      <option value="oak_planks">Oak Planks</option>
+      <option value="sandstone">Sandstone</option>
+      <option value="obsidian">Obsidian</option>
+      <option value="nether_bricks">Nether Bricks</option>
+      <option value="deepslate_tiles">Deepslate Tiles</option>
+    </select>
+  </div>
+  <div class="cg">
+    <label>FLOOR BLOCK</label>
+    <select id="floorBlock">
+      <option value="gravel">Gravel</option>
+      <option value="dirt_path">Dirt Path</option>
+      <option value="cobblestone">Cobblestone</option>
+      <option value="sand">Sand</option>
+      <option value="air">Air (no floor, uses gravel)</option>
+    </select>
+  </div>
+  <div class="cg">
+    <label>WALL HEIGHT</label>
+    <input type="number" id="wallHeight" value="4" min="1" max="20">
+  </div>
+  <div class="cg">
+    <label>PATH WIDTH</label>
+    <select id="pathWidth">
+      <option value="1">1 block (tight)</option>
+      <option value="2">2 blocks</option>
+      <option value="3" selected>3 blocks (comfy)</option>
+      <option value="5">5 blocks (wide)</option>
+    </select>
+  </div>
+  <div class="cg">
+    <label>START X</label>
+    <input type="number" id="startX" value="0">
+  </div>
+  <div class="cg">
+    <label>START Y</label>
+    <input type="number" id="startY" value="64">
+  </div>
+  <div class="cg">
+    <label>START Z</label>
+    <input type="number" id="startZ" value="0">
+  </div>
+  <button onclick="generate()">▶ GENERATE</button>
+</div>
+
+<div class="main">
+  <canvas id="mazeCanvas"></canvas>
+  <div class="output-panel">
+    <div class="cmd-header">
+      <span class="cmd-label">// WORLDEDIT COMMANDS</span>
+      <span class="cmd-count" id="cmdCount"></span>
+      <button class="btn-copy" onclick="copyAll()">📋 COPY ALL</button>
+    </div>
+    <textarea id="output" readonly placeholder="Hit GENERATE to build your maze..."></textarea>
+    <div class="instructions">
+      <span>HOW TO USE:</span><br>
+      1. Stand at your X Y Z coords in Minecraft<br>
+      2. Open chat and paste each command<br>
+      3. <span>TIP:</span> Use a macro mod to run all at once!<br>
+      <span>ENTRANCE</span> = top-left &nbsp; <span>EXIT</span> = bottom-right
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">COPIED!</div>
+
+<script>
+  let maze = [], mazeW = 0, mazeH = 0;
+
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function generateMaze(w, h) {
+    const grid = Array.from({length: h}, () => Array(w).fill(1));
+    const visited = Array.from({length: h}, () => Array(w).fill(false));
+    function carve(x, y) {
+      visited[y][x] = true;
+      grid[y][x] = 0;
+      for (const [dx, dy] of shuffle([[0,-2],[0,2],[-2,0],[2,0]])) {
+        const nx = x + dx, ny = y + dy;
+        if (nx > 0 && ny > 0 && nx < w-1 && ny < h-1 && !visited[ny][nx]) {
+          grid[y + dy/2][x + dx/2] = 0;
+          carve(nx, ny);
+        }
+      }
+    }
+    carve(1, 1);
+    grid[0][1] = 0;       // entrance
+    grid[h-1][w-2] = 0;   // exit
+    return grid;
+  }
+
+  function drawMaze() {
+    const canvas = document.getElementById('mazeCanvas');
+    const maxDim = Math.min(480, window.innerWidth - 340);
+    const cell = Math.max(4, Math.floor(maxDim / mazeW));
+    canvas.width = mazeW * cell;
+    canvas.height = mazeH * cell;
+    const ctx = canvas.getContext('2d');
+    for (let y = 0; y < mazeH; y++) {
+      for (let x = 0; x < mazeW; x++) {
+        if (maze[y][x] === 1) {
+          ctx.fillStyle = '#5a5a5a'; ctx.fillRect(x*cell, y*cell, cell, cell);
+          ctx.fillStyle = '#6d6d6d'; ctx.fillRect(x*cell+1, y*cell+1, cell-2, cell-2);
+          ctx.fillStyle = '#404040';
+          ctx.fillRect(x*cell, y*cell, 1, cell);
+          ctx.fillRect(x*cell, y*cell, cell, 1);
+        } else {
+          ctx.fillStyle = '#c8a96e'; ctx.fillRect(x*cell, y*cell, cell, cell);
+          ctx.fillStyle = '#b8966a';
+          ctx.fillRect(x*cell+cell-1, y*cell, 1, cell);
+          ctx.fillRect(x*cell, y*cell+cell-1, cell, 1);
+        }
+      }
+    }
+    // Mark entrance & exit
+    ctx.fillStyle = '#5D9E3B';
+    ctx.fillRect(1*cell, 0, cell, cell*2);
+    ctx.fillStyle = '#cc3333';
+    ctx.fillRect((mazeW-2)*cell, (mazeH-2)*cell, cell, cell*2);
+  }
+
+  function buildCommands() {
+    const wallBlock = document.getElementById('wallBlock').value;
+    const floorBlock = document.getElementById('floorBlock').value;
+    const wallHeight = parseInt(document.getElementById('wallHeight').value);
+    const pw = parseInt(document.getElementById('pathWidth').value); // path width in blocks
+    const sx = parseInt(document.getElementById('startX').value);
+    const sy = parseInt(document.getElementById('startY').value);
+    const sz = parseInt(document.getElementById('startZ').value);
+    const topY = sy + wallHeight - 1;
+    const cmds = [];
+
+    // Each maze cell = pw blocks for paths, 1 block for walls
+    // Total world size: walls are 1 block, paths are pw blocks
+    // cell x in maze -> world offset: x * (pw+1) ... but we use scaling
+    // Scale: each maze cell maps to pw blocks, walls stay 1 block thick
+    function cellToWorld(c) { return c * pw; }
+    const totalW = mazeW * pw;
+    const totalH = mazeH * pw;
+
+    // Clear the full area first
+    cmds.push(`fill ${sx} ${sy} ${sz} ${sx+totalW-1} ${topY} ${sz+totalH-1} air`);
+
+    // Floor layer - always place floor (use wallBlock if air selected)
+    const actualFloor = floorBlock !== 'air' ? floorBlock : 'gravel';
+    cmds.push(`fill ${sx} ${sy-1} ${sz} ${sx+totalW-1} ${sy-1} ${sz+totalH-1} ${actualFloor}`);
+
+    // Border walls - all 4 sides (1 block outside maze edge)
+    cmds.push(`fill ${sx-1} ${sy-1} ${sz-1} ${sx+totalW} ${topY} ${sz-1} ${wallBlock}`);
+    cmds.push(`fill ${sx-1} ${sy-1} ${sz+totalH} ${sx+totalW} ${topY} ${sz+totalH} ${wallBlock}`);
+    cmds.push(`fill ${sx-1} ${sy-1} ${sz-1} ${sx-1} ${topY} ${sz+totalH} ${wallBlock}`);
+    cmds.push(`fill ${sx+totalW} ${sy-1} ${sz-1} ${sx+totalW} ${topY} ${sz+totalH} ${wallBlock}`);
+
+    // Walls: for each maze cell that is a wall, fill pw x pw columns
+    // Merge horizontal runs for efficiency
+    for (let row = 0; row < mazeH; row++) {
+      let runStart = -1;
+      for (let col = 0; col <= mazeW; col++) {
+        const isWall = col < mazeW && maze[row][col] === 1;
+        if (isWall && runStart === -1) { runStart = col; }
+        else if (!isWall && runStart !== -1) {
+          const wx1 = sx + runStart * pw;
+          const wx2 = sx + col * pw - 1;
+          const wz1 = sz + row * pw;
+          const wz2 = sz + row * pw + pw - 1;
+          cmds.push(`fill ${wx1} ${sy} ${wz1} ${wx2} ${topY} ${wz2} ${wallBlock}`);
+          runStart = -1;
+        }
+      }
+    }
+
+    document.getElementById('output').value = cmds.join('\n');
+    document.getElementById('cmdCount').textContent = cmds.length + ' commands';
+  }
+
+  function generate() {
+    const size = parseInt(document.getElementById('mazeSize').value);
+    mazeW = size; mazeH = size;
+    maze = generateMaze(size, size);
+    drawMaze();
+    buildCommands();
+  }
+
+  function copyAll() {
+    const text = document.getElementById('output').value;
+    if (!text) return;
+    navigator.clipboard.writeText(text).then(() => {
+      const t = document.getElementById('toast');
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2000);
+    });
+  }
+
+  generate();
+</script>
+</body>
+</html>
